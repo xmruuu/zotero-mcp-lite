@@ -1,3 +1,5 @@
+[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/xmruuu-zotero-mcp-lite-badge.png)](https://mseep.ai/app/xmruuu-zotero-mcp-lite)
+
 # Zotero MCP Lite
 
 [![PyPI](https://img.shields.io/pypi/v/zotero-mcp-lite?color=blue&logo=pypi&logoColor=white)](https://pypi.org/project/zotero-mcp-lite/)
