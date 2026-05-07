@@ -28,6 +28,8 @@ dependencies = [
     "httpx>=0.24.0",
     "mistune>=3.0.0",
     "packaging>=23.0",
+    "itsdangerous>=2.2.0",
+    "platformdirs>=4.0.0",
 ]
 
 [project.optional-dependencies]
