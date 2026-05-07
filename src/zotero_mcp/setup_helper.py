@@ -54,44 +54,14 @@ def ensure_default_prompts() -> bool:
 
 
 def find_zotero_data_dir() -> list[tuple[Path, bool]]:
+    """Find all possible Zotero data directories.
+
+    Delegates to :func:`zotero_mcp.local_db.find_zotero_data_dirs` so we have
+    a single source of truth for platform path detection.
     """
-    Find all possible Zotero data directories.
-    
-    Returns:
-        List of (path, has_database) tuples
-    """
-    home = Path.home()
-    candidates = []
-    
-    if sys.platform == "win32":
-        possible_paths = [
-            home / "Zotero",
-            Path(os.getenv("APPDATA", "")) / "Zotero" / "Zotero",
-        ]
-    elif sys.platform == "darwin":
-        possible_paths = [
-            home / "Zotero",
-        ]
-    else:  # Linux
-        possible_paths = [
-            home / "Zotero",
-            home / ".zotero" / "zotero",
-            home / "snap" / "zotero-snap" / "common" / "Zotero",
-        ]
-    
-    for path in possible_paths:
-        if path.exists():
-            db_path = path / "zotero.sqlite"
-            if not db_path.exists() and path.is_dir():
-                for subdir in path.iterdir():
-                    if subdir.is_dir():
-                        sub_db = subdir / "zotero.sqlite"
-                        if sub_db.exists():
-                            candidates.append((subdir, True))
-            else:
-                candidates.append((path, db_path.exists()))
-    
-    return candidates
+    from zotero_mcp.local_db import find_zotero_data_dirs
+
+    return find_zotero_data_dirs()
 
 
 def check_local_api() -> tuple[bool, str, bool]:
@@ -103,14 +73,9 @@ def check_local_api() -> tuple[bool, str, bool]:
     """
     try:
         import httpx
-        
-        # First check if Zotero is running (connector endpoint is always enabled)
-        try:
-            ping = httpx.get("http://127.0.0.1:23119/connector/ping", timeout=3)
-            zotero_running = "Zotero" in ping.text
-        except Exception:
-            zotero_running = False
-        
+        from zotero_mcp.client import check_zotero_running
+
+        zotero_running = check_zotero_running()
         if not zotero_running:
             return False, "Zotero is not running", False
         
