@@ -208,8 +208,7 @@ class LocalZoteroDB:
         JOIN itemAttachments iatt ON att.itemID = iatt.itemID
         JOIN items parent ON iatt.parentItemID = parent.itemID
         WHERE parent.key = ?
-          AND iatt.contentType = 'application/pdf'
-          AND (iatt.path IS NULL OR iatt.path NOT LIKE '%snapshot%')
+          AND iatt.contentType IN ('application/pdf', 'application/epub+zip', 'text/html')
         ORDER BY att.itemID, ia.sortIndex
         """
         
@@ -271,7 +270,7 @@ class LocalZoteroDB:
         JOIN itemAttachments iatt ON att.itemID = iatt.itemID
         JOIN items parent ON iatt.parentItemID = parent.itemID
         WHERE (ia.text LIKE ? OR ia.comment LIKE ?)
-          AND iatt.contentType = 'application/pdf'
+          AND iatt.contentType IN ('application/pdf', 'application/epub+zip', 'text/html')
         ORDER BY parent.itemID, ia.sortIndex
         LIMIT ?
         """

@@ -247,7 +247,7 @@ def get_collection_items(
 @mcp.tool(
     name="zotero_search_annotations",
     description=(
-        "Search all PDF highlights and comments across your entire library by keyword. "
+        "Search all annotations (PDF, EPUB, snapshot) and your comments across your entire library by keyword. "
         "Finds your reading insights containing the search term across all papers. "
         "Returns: highlighted text, your comments, page numbers, and parent paper context. "
         "Use for: cross-paper knowledge synthesis, finding where you discussed a concept, "
@@ -326,7 +326,7 @@ def search_annotations(
     description=(
         "Get complete bibliographic metadata for academic citation and analysis. "
         "Returns: title, authors, abstract, journal/venue, DOI, publication date, and tags. "
-        "For reading annotations use get_item_children; for full PDF text use get_item_fulltext. "
+        "For reading annotations (PDF/EPUB/snapshot) use get_item_children; for full text use get_item_fulltext. "
         "TIP: For structured literature review, invoke /literature_review prompt instead of ad-hoc analysis."
     )
 )
@@ -363,7 +363,7 @@ def get_item_metadata(
     name="zotero_get_item_children",
     description=(
         "Retrieve your reading annotations and notes for a paper. "
-        "Returns: PDF highlights (with colors), margin comments, and standalone notes. "
+        "Returns: highlights (with colors) from PDFs, EPUBs, and webpage snapshots, plus margin comments and standalone notes. "
         "Essential for literature_review prompt to analyze your reading insights."
     )
 )
