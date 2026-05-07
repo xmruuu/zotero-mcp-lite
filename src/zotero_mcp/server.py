@@ -520,15 +520,18 @@ def get_item_fulltext(
                 content = full_text_data["content"]
                 if len(content) > max_chars:
                     return (
-                        content[:max_chars] + 
+                        content[:max_chars] +
                         f"\n\n[... truncated, {len(content) - max_chars} more characters ...]\n"
                         "Tip: Ask about specific sections for detailed content."
                     )
                 return content
         except Exception:
             pass
-        
-        # Fallback: download and extract with PyMuPDF
+
+        # Fallback: download and extract with PyMuPDF. Log so we can track
+        # how often Zotero's built-in indexer misses (Zotero 7 ships its own
+        # PDF indexer, so this path should be rare).
+        ctx.info(f"Falling back to PyMuPDF for item {item_key} / attachment {attachment.key}")
         try:
             import tempfile
             import fitz

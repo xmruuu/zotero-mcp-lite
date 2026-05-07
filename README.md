@@ -204,12 +204,12 @@ connector**.
 - `zotero_get_recent` - Recently modified/added items (excludes notes by default)
 - `zotero_get_collections` - List all collections
 - `zotero_get_collection_items` - Items in a collection (excludes notes by default)
-- `zotero_search_annotations` - Search all PDF highlights across library
+- `zotero_search_annotations` - Search highlights across library (PDF, EPUB, snapshot)
 
 **Content Reading**
 
 - `zotero_get_item_metadata` - Metadata, authors, abstract, tags
-- `zotero_get_item_children` - Attachments, notes, and PDF annotations
+- `zotero_get_item_children` - Attachments, notes, and annotations (PDF/EPUB/snapshot)
 - `zotero_get_item_fulltext` - Full text extraction
 
 **Writing** (via local Connector API)

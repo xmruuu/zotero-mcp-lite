@@ -55,15 +55,3 @@ def load_prompt(name: str) -> str | None:
     
     # 2. Fallback to package defaults
     return _load_default_prompt(name)
-
-
-def ensure_prompts_dir() -> Path:
-    """
-    Ensure the prompts directory exists.
-    
-    Returns:
-        Path to the prompts directory.
-    """
-    prompts_dir = get_prompts_dir()
-    prompts_dir.mkdir(parents=True, exist_ok=True)
-    return prompts_dir
