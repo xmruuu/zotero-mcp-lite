@@ -76,8 +76,9 @@ async def fetch_client_metadata(
     except (httpx.HTTPError, ValueError):
         return None
 
-    # CIMD clients are public — token_endpoint_auth_method must be "none".
-    data.setdefault("token_endpoint_auth_method", "none")
+    # CIMD clients are public — the spec mandates "none". Force it rather than
+    # trusting whatever the document supplies.
+    data["token_endpoint_auth_method"] = "none"
     # The client_id IS the URL itself per CIMD spec.
     data["client_id"] = client_id_url
 

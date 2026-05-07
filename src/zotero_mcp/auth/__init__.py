@@ -49,7 +49,8 @@ def build_auth_provider(
     if password is None and password_hash is None:
         raise ValueError("password or password_hash is required")
     if password_hash is None:
-        assert password is not None
+        if password is None:
+            raise ValueError("password must not be None when password_hash is None")
         password_hash = hash_password(password)
 
     storage = SqliteOAuthStorage(db_path or get_auth_db_path())

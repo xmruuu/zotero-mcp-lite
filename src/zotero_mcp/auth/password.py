@@ -12,8 +12,8 @@ import hashlib
 import hmac
 import secrets
 
-# scrypt parameters: ~64 MB, ~100 ms on modern hardware. Sufficient for a
-# personal-server admin password.
+# scrypt parameters: ~16 MiB (128 * N * r), ~100 ms on modern hardware.
+# Sufficient for a personal-server admin password.
 _N = 2 ** 14
 _R = 8
 _P = 1

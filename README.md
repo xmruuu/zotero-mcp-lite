@@ -42,7 +42,7 @@ flowchart LR
 ### Prerequisites
 
 1. **Python 3.10+** 
-2. **Zotero 6 or 7** installed
+2. **Zotero 7+** installed (the Local API is a Zotero 7 feature; earlier versions are not supported)
 
 ### Step 0: Enable Zotero Local API
 
@@ -52,7 +52,7 @@ The Local API allows third-party applications to communicate with Zotero. **This
 
 1. Open **Zotero** → **Edit** → **Settings** (or **Preferences** on macOS)
 2. Go to **Advanced** tab
-3. Under **Miscellaneous**, check **"Allow other applications on this computer to communicate with Zotero"**
+3. Under **General** (in Zotero 7), check **"Allow other applications on this computer to communicate with Zotero"**
 4. The API will be available at `http://localhost:23119/api/`
 
 > **Note:** The Local API requires manual enabling (unlike the browser Connector).

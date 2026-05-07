@@ -283,8 +283,8 @@ class ZoteroOAuthProvider(OAuthProvider):
     async def load_access_token(self, token: str) -> AccessToken | None:
         return self.storage.load_access_token(token)
 
-    async def verify_token(self, token: str) -> AccessToken | None:
-        return await self.load_access_token(token)
+    # OAuthProvider.verify_token already delegates to load_access_token, so no
+    # override is needed here.
 
     # ---------- revocation ----------
 
