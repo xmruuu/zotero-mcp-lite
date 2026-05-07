@@ -11,6 +11,7 @@ directory.
 
 from __future__ import annotations
 
+import atexit
 import os
 import platform
 import re
@@ -87,11 +88,16 @@ def ensure_cloudflared_binary() -> Path:
     if target.exists():
         return target
 
-    # 3. Download fresh
+    # 3. Download fresh. Write to a sibling .tmp path and atomically rename
+    #    so a partial download cannot poison the cache for the next run.
     url = f"{_CLOUDFLARED_RELEASES}/{asset_name}"
     print(f"  Downloading cloudflared from {url}...", file=sys.stderr)
+    tmp_target = target.with_suffix(target.suffix + ".tmp")
+    tmp_target.unlink(missing_ok=True)
+
     if asset_name.endswith(".tgz"):
-        archive = _bin_dir() / asset_name
+        archive = _bin_dir() / (asset_name + ".tmp")
+        archive.unlink(missing_ok=True)
         urllib.request.urlretrieve(url, archive)
         # Inside the tgz is a single 'cloudflared' executable
         import tarfile
@@ -99,14 +105,19 @@ def ensure_cloudflared_binary() -> Path:
         with tarfile.open(archive, "r:gz") as tar:
             tar.extract("cloudflared", path=_bin_dir())
         archive.unlink(missing_ok=True)
+        # tarfile extracts to the canonical name; move it into target
+        extracted = _bin_dir() / "cloudflared"
+        os.replace(extracted, target)
     elif asset_name.endswith(".zip"):
-        archive = _bin_dir() / asset_name
+        archive = _bin_dir() / (asset_name + ".tmp")
+        archive.unlink(missing_ok=True)
         urllib.request.urlretrieve(url, archive)
         with zipfile.ZipFile(archive) as zf:
             zf.extractall(_bin_dir())
         archive.unlink(missing_ok=True)
     else:
-        urllib.request.urlretrieve(url, target)
+        urllib.request.urlretrieve(url, tmp_target)
+        os.replace(tmp_target, target)
 
     if platform.system().lower() != "windows":
         target.chmod(target.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -148,6 +159,9 @@ class CloudflaredTunnel:
             stdin=subprocess.DEVNULL,
             bufsize=0,
         )
+        # Defensive cleanup if Python exits without a clean stop() call.
+        # Idempotent: stop() is a no-op once self._proc is None.
+        atexit.register(self.stop)
 
         self._reader_thread = threading.Thread(
             target=self._read_output, daemon=True
