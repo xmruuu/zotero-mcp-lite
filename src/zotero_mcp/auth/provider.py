@@ -162,14 +162,10 @@ class ZoteroOAuthProvider(OAuthProvider):
             return None
         return code
 
-    async def exchange_authorization_code(
-        self,
-        client: OAuthClientInformationFull,
-        authorization_code: AuthorizationCode,
+    def _issue_token_pair(
+        self, client_id: str, scopes: list[str]
     ) -> OAuthToken:
-        # Consume the code (single-use)
-        self.storage.delete_auth_code(authorization_code.code)
-
+        """Mint and persist a new access/refresh token pair for ``client_id``."""
         access_value = f"zota_{secrets.token_urlsafe(32)}"
         refresh_value = f"zotr_{secrets.token_urlsafe(32)}"
         access_expires_at = int(time.time() + _ACCESS_TOKEN_EXPIRY_SECONDS)
@@ -178,22 +174,19 @@ class ZoteroOAuthProvider(OAuthProvider):
             if _REFRESH_TOKEN_EXPIRY_SECONDS is not None
             else None
         )
-        if client.client_id is None:
-            raise TokenError("invalid_client", "Client ID is required")
-
         self.storage.save_access_token(
             AccessToken(
                 token=access_value,
-                client_id=client.client_id,
-                scopes=authorization_code.scopes,
+                client_id=client_id,
+                scopes=scopes,
                 expires_at=access_expires_at,
             )
         )
         self.storage.save_refresh_token(
             RefreshToken(
                 token=refresh_value,
-                client_id=client.client_id,
-                scopes=authorization_code.scopes,
+                client_id=client_id,
+                scopes=scopes,
                 expires_at=refresh_expires_at,
             )
         )
@@ -204,8 +197,19 @@ class ZoteroOAuthProvider(OAuthProvider):
             token_type="Bearer",
             expires_in=_ACCESS_TOKEN_EXPIRY_SECONDS,
             refresh_token=refresh_value,
-            scope=" ".join(authorization_code.scopes),
+            scope=" ".join(scopes),
         )
+
+    async def exchange_authorization_code(
+        self,
+        client: OAuthClientInformationFull,
+        authorization_code: AuthorizationCode,
+    ) -> OAuthToken:
+        if client.client_id is None:
+            raise TokenError("invalid_client", "Client ID is required")
+        # Consume the code (single-use)
+        self.storage.delete_auth_code(authorization_code.code)
+        return self._issue_token_pair(client.client_id, authorization_code.scopes)
 
     # ---------- refresh ----------
 
@@ -227,6 +231,8 @@ class ZoteroOAuthProvider(OAuthProvider):
         refresh_token: RefreshToken,
         scopes: list[str],
     ) -> OAuthToken:
+        if client.client_id is None:
+            raise TokenError("invalid_client", "Client ID is required")
         original = set(refresh_token.scopes)
         requested = set(scopes)
         if not requested.issubset(original):
@@ -235,48 +241,13 @@ class ZoteroOAuthProvider(OAuthProvider):
                 "Requested scopes exceed those authorized by the refresh token.",
             )
 
-        # Rotate: revoke old pair, issue new
+        # Rotate: revoke old pair, then issue a fresh one with the requested scopes
         old_access = self.storage.find_access_for_refresh(refresh_token.token)
         if old_access:
             self.storage.delete_access_token(old_access)
         self.storage.delete_refresh_token(refresh_token.token)
 
-        new_access_value = f"zota_{secrets.token_urlsafe(32)}"
-        new_refresh_value = f"zotr_{secrets.token_urlsafe(32)}"
-        access_expires_at = int(time.time() + _ACCESS_TOKEN_EXPIRY_SECONDS)
-        refresh_expires_at = (
-            int(time.time() + _REFRESH_TOKEN_EXPIRY_SECONDS)
-            if _REFRESH_TOKEN_EXPIRY_SECONDS is not None
-            else None
-        )
-        if client.client_id is None:
-            raise TokenError("invalid_client", "Client ID is required")
-
-        self.storage.save_access_token(
-            AccessToken(
-                token=new_access_value,
-                client_id=client.client_id,
-                scopes=scopes,
-                expires_at=access_expires_at,
-            )
-        )
-        self.storage.save_refresh_token(
-            RefreshToken(
-                token=new_refresh_value,
-                client_id=client.client_id,
-                scopes=scopes,
-                expires_at=refresh_expires_at,
-            )
-        )
-        self.storage.link_tokens(new_access_value, new_refresh_value)
-
-        return OAuthToken(
-            access_token=new_access_value,
-            token_type="Bearer",
-            expires_in=_ACCESS_TOKEN_EXPIRY_SECONDS,
-            refresh_token=new_refresh_value,
-            scope=" ".join(scopes),
-        )
+        return self._issue_token_pair(client.client_id, scopes)
 
     # ---------- access tokens / verification ----------
 

@@ -72,9 +72,15 @@ def _configure_http_auth(mcp, *, public_url: str | None, no_auth: bool) -> None:
     provider = build_auth_provider(public_url=url, password=password)
     mcp.auth = provider
 
+    # Browsers drop Secure cookies on plain-HTTP, which is fine for production
+    # (always behind a tunnel) but breaks local development against
+    # http://localhost:8000.
+    secure_cookie = url.lower().startswith("https://")
+
     login_get, login_post = make_login_routes(
         password_hash=provider._password_hash,
         cookie_secret=provider._cookie_secret,
+        secure_cookie=secure_cookie,
     )
     mcp.custom_route("/authorize/login", methods=["GET"])(login_get)
     mcp.custom_route("/authorize/login", methods=["POST"])(login_post)

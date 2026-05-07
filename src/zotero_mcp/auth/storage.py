@@ -15,6 +15,7 @@ Tables:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -85,6 +86,12 @@ class SqliteOAuthStorage:
         self._conn.execute("PRAGMA foreign_keys=ON;")
         with self._lock:
             self._conn.executescript(_SCHEMA)
+        # Refresh tokens shouldn't be world-readable. POSIX-only; chmod is a
+        # no-op on Windows but raise OSError on some FS so wrap defensively.
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
 
     # ---------- clients (DCR) ----------
 

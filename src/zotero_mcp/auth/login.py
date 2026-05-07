@@ -49,14 +49,14 @@ def _read_cookie(request: Request, secret: str) -> bool:
     return True
 
 
-def _set_cookie(response: Response, secret: str) -> None:
+def _set_cookie(response: Response, secret: str, *, secure: bool) -> None:
     payload = _serializer(secret).dumps({"ts": int(time.time())})
     response.set_cookie(
         key=_COOKIE_NAME,
         value=payload,
         max_age=_COOKIE_MAX_AGE_SECONDS,
         httponly=True,
-        secure=True,
+        secure=secure,
         samesite="lax",
         path="/",
     )
@@ -142,8 +142,14 @@ def render_login_page(query_string: str, *, error: str | None = None) -> HTMLRes
     return HTMLResponse(body)
 
 
-def make_login_routes(*, password_hash: str, cookie_secret: str):
-    """Return (login_get, login_post) handlers for FastMCP custom_route."""
+def make_login_routes(
+    *, password_hash: str, cookie_secret: str, secure_cookie: bool = True
+):
+    """Return (login_get, login_post) handlers for FastMCP custom_route.
+
+    ``secure_cookie`` should be False for plain-HTTP localhost development,
+    otherwise the browser silently drops the session cookie.
+    """
 
     async def login_get(request: Request) -> Response:
         query_string = request.url.query
@@ -159,7 +165,7 @@ def make_login_routes(*, password_hash: str, cookie_secret: str):
         if next_query:
             target = f"{_AUTHORIZE_PATH}?{next_query}"
         response = RedirectResponse(url=target, status_code=303)
-        _set_cookie(response, cookie_secret)
+        _set_cookie(response, cookie_secret, secure=secure_cookie)
         return response
 
     return login_get, login_post
