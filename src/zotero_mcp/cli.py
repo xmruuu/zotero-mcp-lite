@@ -35,11 +35,22 @@ def _print_remote_setup_help() -> None:
     )
 
 
+class RemoteAuthConfigError(RuntimeError):
+    """Raised by ``_configure_http_auth`` when env config is missing.
+
+    Callers handle the error so they can clean up resources (e.g. stop the
+    cloudflared subprocess) before the process exits.
+    """
+
+
 def _configure_http_auth(mcp, *, public_url: str | None, no_auth: bool) -> None:
     """Attach OAuth provider + login routes to the FastMCP instance.
 
     Called only for streamable-http / sse transports. stdio mode is
     untouched — Claude Desktop continues to work with no auth.
+
+    Raises:
+        RemoteAuthConfigError: when admin auth is required but not configured.
     """
     if no_auth:
         print(
@@ -54,17 +65,14 @@ def _configure_http_auth(mcp, *, public_url: str | None, no_auth: bool) -> None:
     url = (public_url or os.environ.get("ZOTERO_MCP_PUBLIC_URL", "")).strip()
 
     if not password or not url:
+        missing = []
         if not password:
-            print(
-                "Error: ZOTERO_MCP_ADMIN_PASSWORD is not set.", file=sys.stderr
-            )
+            missing.append("ZOTERO_MCP_ADMIN_PASSWORD")
         if not url:
-            print(
-                "Error: ZOTERO_MCP_PUBLIC_URL is not set (use --public-url or env).",
-                file=sys.stderr,
-            )
-        _print_remote_setup_help()
-        sys.exit(2)
+            missing.append("ZOTERO_MCP_PUBLIC_URL (or --public-url)")
+        raise RemoteAuthConfigError(
+            "Missing required configuration: " + ", ".join(missing)
+        )
 
     from zotero_mcp.auth import build_auth_provider
     from zotero_mcp.auth.login import make_login_routes
@@ -193,9 +201,16 @@ def main():
         from zotero_mcp.server import mcp
 
         if args.transport in ("streamable-http", "sse"):
-            _configure_http_auth(
-                mcp, public_url=public_url, no_auth=args.no_auth
-            )
+            try:
+                _configure_http_auth(
+                    mcp, public_url=public_url, no_auth=args.no_auth
+                )
+            except RemoteAuthConfigError as e:
+                print(f"Error: {e}", file=sys.stderr)
+                _print_remote_setup_help()
+                if tunnel_ctx is not None:
+                    tunnel_ctx.stop()
+                sys.exit(2)
 
         try:
             if args.transport == "stdio":

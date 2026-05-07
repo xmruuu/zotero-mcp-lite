@@ -196,10 +196,16 @@ def run_remote_setup() -> int:
 
     # Reuse the same env-var-driven serve path so the wizard and the
     # standalone serve command behave identically.
-    from .cli import _configure_http_auth
+    from .cli import RemoteAuthConfigError, _configure_http_auth
     from .server import mcp
 
-    _configure_http_auth(mcp, public_url=public_url, no_auth=False)
+    try:
+        _configure_http_auth(mcp, public_url=public_url, no_auth=False)
+    except RemoteAuthConfigError as e:
+        print(f"  [!!] Auth misconfigured: {e}", file=sys.stderr)
+        tunnel.stop()
+        storage.close()
+        return 1
 
     try:
         mcp.run(transport="streamable-http", host="127.0.0.1", port=port)
