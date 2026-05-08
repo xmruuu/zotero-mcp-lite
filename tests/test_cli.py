@@ -70,7 +70,10 @@ class TestMainCLI(unittest.TestCase):
         mock_setup.assert_called_once()
         mock_mcp.run.assert_called_once_with(transport="stdio")
 
-    @patch("sys.argv", ["zotero-mcp", "serve", "--transport", "streamable-http", "--port", "9000"])
+    @patch(
+        "sys.argv",
+        ["zotero-mcp", "serve", "--transport", "streamable-http", "--port", "9000", "--no-auth"],
+    )
     @patch("zotero_mcp.cli.setup_environment")
     @patch("zotero_mcp.server.mcp")
     def test_serve_command_http(self, mock_mcp, mock_setup):
@@ -83,7 +86,10 @@ class TestMainCLI(unittest.TestCase):
             port=9000,
         )
 
-    @patch("sys.argv", ["zotero-mcp", "serve", "--transport", "sse", "--host", "0.0.0.0", "--port", "8080"])
+    @patch(
+        "sys.argv",
+        ["zotero-mcp", "serve", "--transport", "sse", "--host", "0.0.0.0", "--port", "8080", "--no-auth"],
+    )
     @patch("zotero_mcp.cli.setup_environment")
     @patch("zotero_mcp.server.mcp")
     def test_serve_command_sse(self, mock_mcp, mock_setup):
