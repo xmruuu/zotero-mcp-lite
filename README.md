@@ -42,7 +42,7 @@ flowchart LR
 ### Prerequisites
 
 1. **Python 3.10+** 
-2. **Zotero 6 or 7** installed
+2. **Zotero 7+** installed (the Local API is a Zotero 7 feature; earlier versions are not supported)
 
 ### Step 0: Enable Zotero Local API
 
@@ -52,7 +52,7 @@ The Local API allows third-party applications to communicate with Zotero. **This
 
 1. Open **Zotero** → **Edit** → **Settings** (or **Preferences** on macOS)
 2. Go to **Advanced** tab
-3. Under **Miscellaneous**, check **"Allow other applications on this computer to communicate with Zotero"**
+3. Under **General** (in Zotero 7), check **"Allow other applications on this computer to communicate with Zotero"**
 4. The API will be available at `http://localhost:23119/api/`
 
 > **Note:** The Local API requires manual enabling (unlike the browser Connector).
@@ -122,6 +122,78 @@ claude mcp add zotero -- zotero-mcp serve
 
 That's it! You're ready to use Zotero with AI assistants.
 
+## Remote setup (claude.ai web · Word add-in · mobile)
+
+The default `serve` command uses **stdio** transport, which works only with locally-installed
+clients (Claude Desktop, Cursor, Claude Code). To make Zotero MCP available in **claude.ai
+web**, the **Microsoft Word Claude add-in**, or any other surface that runs through your
+claude.ai account, the server must be reachable over HTTPS as a Custom Connector.
+
+Two architectural realities to know up front:
+
+- Zotero must run on the **same machine** as the MCP server — the server talks to Zotero's
+  local API at `127.0.0.1:23119`. Each user runs their own server; no central hosted instance
+  is possible.
+- claude.ai Custom Connectors **only support OAuth** (not pasted bearer tokens). This server
+  embeds a small OAuth 2.1 authorization server with both DCR (RFC 7591) and CIMD support so
+  claude.ai's connector flow works out of the box.
+
+### Quickest path: the wizard
+
+```bash
+zotero-mcp setup --remote
+```
+
+This will:
+
+1. Download `cloudflared` if it isn't already on your system (cached under your user data dir).
+2. Generate a random admin password and write it to `.env` (or reuse the existing one).
+3. Start a Cloudflare tunnel and capture the public `*.trycloudflare.com` URL.
+4. Start the MCP server with OAuth enabled.
+5. Print the connector URL to paste into claude.ai → Settings → Connectors → Add custom
+   connector. When the login page appears in your browser, enter the password from step 2.
+6. Watch for the OAuth handshake to complete and print **Connected!**
+
+Leave the window open — closing it stops the tunnel and the server. For a long-running
+deployment, run as a system service.
+
+### Manual setup
+
+Prefer to wire things yourself? Set both environment variables in `.env`:
+
+```env
+ZOTERO_MCP_ADMIN_PASSWORD=<a long random string>
+ZOTERO_MCP_PUBLIC_URL=https://<your-tunnel-url>
+```
+
+Start a tunnel of your choice:
+
+| Tunnel | Why |
+|--------|------|
+| **Cloudflare Tunnel** | Free, stable URL, no signup needed for `*.trycloudflare.com`. `cloudflared tunnel --url http://localhost:8000` |
+| **ngrok** | Easiest for a quick test. Free tier rotates the URL each restart. `ngrok http 8000` |
+| **Tailscale Funnel** | Free, gives a stable `*.ts.net` HTTPS URL. Requires a Tailscale account. |
+
+Then run the server:
+
+```bash
+zotero-mcp serve --transport streamable-http --port 8000
+```
+
+Add the public URL (with `/mcp` path) on claude.ai: **Settings → Connectors → Add custom
+connector**.
+
+### Security caveats
+
+- The admin password is the **only** thing protecting your Zotero library on the public
+  internet. Use a strong random password. The `.env` file is sensitive — keep its file
+  permissions tight, do not commit it.
+- `--no-auth` exists as an escape hatch for local debugging. Never expose an unauthenticated
+  server through a tunnel — anyone with the URL can read **and write** your Zotero library
+  (including `zotero_create_note`).
+- OAuth tokens persist in a SQLite file under your user data directory. Delete that file to
+  effectively log out claude.ai everywhere.
+
 ## Features
 
 ### 9 Atomic MCP Tools
@@ -132,12 +204,12 @@ That's it! You're ready to use Zotero with AI assistants.
 - `zotero_get_recent` - Recently modified/added items (excludes notes by default)
 - `zotero_get_collections` - List all collections
 - `zotero_get_collection_items` - Items in a collection (excludes notes by default)
-- `zotero_search_annotations` - Search all PDF highlights across library
+- `zotero_search_annotations` - Search highlights across library (PDF, EPUB, snapshot)
 
 **Content Reading**
 
 - `zotero_get_item_metadata` - Metadata, authors, abstract, tags
-- `zotero_get_item_children` - Attachments, notes, and PDF annotations
+- `zotero_get_item_children` - Attachments, notes, and annotations (PDF/EPUB/snapshot)
 - `zotero_get_item_fulltext` - Full text extraction
 
 **Writing** (via local Connector API)

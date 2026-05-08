@@ -46,6 +46,53 @@ def _parse_annotation_type(raw_type) -> str:
     return "highlight"
 
 
+def get_platform_db_candidates() -> list[Path]:
+    """Platform-specific candidate paths for ``zotero.sqlite``.
+
+    Returned paths point at the database file directly, in priority order.
+    Used both by :class:`LocalZoteroDB` (to auto-locate the DB) and by
+    :mod:`setup_helper` (to detect Zotero installations).
+    """
+    home = Path.home()
+    candidates: list[Path] = []
+
+    # Zotero 7+ default location (all platforms)
+    candidates.append(home / "Zotero" / "zotero.sqlite")
+
+    if sys.platform == "win32":
+        appdata = os.getenv("APPDATA")
+        if appdata:
+            candidates.append(Path(appdata) / "Zotero" / "Zotero" / "zotero.sqlite")
+    elif sys.platform == "linux":
+        # Older Zotero profile directory (e.g. abc123.default)
+        zotero_dir = home / ".zotero" / "zotero"
+        if zotero_dir.exists():
+            for profile_dir in zotero_dir.iterdir():
+                if profile_dir.is_dir():
+                    candidates.append(profile_dir / "zotero.sqlite")
+        # Snap/Flatpak
+        candidates.append(
+            home / "snap" / "zotero-snap" / "common" / "Zotero" / "zotero.sqlite"
+        )
+
+    return candidates
+
+
+def find_zotero_data_dirs() -> list[tuple[Path, bool]]:
+    """Return Zotero data directory candidates and whether each has a database.
+
+    Used by ``setup_helper`` to surface installations to the user. Wraps
+    :func:`get_platform_db_candidates` and reports the parent directory plus
+    a ``has_database`` flag.
+    """
+    out: list[tuple[Path, bool]] = []
+    for db_path in get_platform_db_candidates():
+        data_dir = db_path.parent
+        if data_dir.exists():
+            out.append((data_dir, db_path.exists()))
+    return out
+
+
 class LocalZoteroDB:
     """
     Read-only SQLite reader for Zotero's local database.
@@ -113,42 +160,11 @@ class LocalZoteroDB:
         )
     
     def _get_platform_candidates(self) -> list[Path]:
+        """Platform-specific candidate paths for the Zotero SQLite database.
+
+        Returned paths point at ``zotero.sqlite`` directly, in priority order.
         """
-        Get platform-specific candidate paths for Zotero database.
-        
-        Returns:
-            List of paths to check, in priority order.
-        """
-        home = Path.home()
-        candidates = []
-        
-        # Zotero 7+ default location (all platforms)
-        candidates.append(home / "Zotero" / "zotero.sqlite")
-        
-        if sys.platform == "win32":
-            # Windows: AppData location
-            appdata = os.getenv("APPDATA")
-            if appdata:
-                candidates.append(Path(appdata) / "Zotero" / "Zotero" / "zotero.sqlite")
-        
-        elif sys.platform == "linux":
-            # Linux: .zotero profile directory (Zotero 6 and earlier)
-            zotero_dir = home / ".zotero" / "zotero"
-            if zotero_dir.exists():
-                # Find profile directories (e.g., abc123.default)
-                for profile_dir in zotero_dir.iterdir():
-                    if profile_dir.is_dir():
-                        db_path = profile_dir / "zotero.sqlite"
-                        candidates.append(db_path)
-            
-            # Snap/Flatpak locations
-            candidates.append(home / "snap" / "zotero-snap" / "common" / "Zotero" / "zotero.sqlite")
-        
-        elif sys.platform == "darwin":
-            # macOS: standard location is ~/Zotero (already added above)
-            pass
-        
-        return candidates
+        return get_platform_db_candidates()
 
     def _get_connection(self) -> sqlite3.Connection:
         """Get read-only database connection with no-lock mode."""
@@ -208,8 +224,7 @@ class LocalZoteroDB:
         JOIN itemAttachments iatt ON att.itemID = iatt.itemID
         JOIN items parent ON iatt.parentItemID = parent.itemID
         WHERE parent.key = ?
-          AND iatt.contentType = 'application/pdf'
-          AND (iatt.path IS NULL OR iatt.path NOT LIKE '%snapshot%')
+          AND iatt.contentType IN ('application/pdf', 'application/epub+zip', 'text/html')
         ORDER BY att.itemID, ia.sortIndex
         """
         
@@ -271,7 +286,7 @@ class LocalZoteroDB:
         JOIN itemAttachments iatt ON att.itemID = iatt.itemID
         JOIN items parent ON iatt.parentItemID = parent.itemID
         WHERE (ia.text LIKE ? OR ia.comment LIKE ?)
-          AND iatt.contentType = 'application/pdf'
+          AND iatt.contentType IN ('application/pdf', 'application/epub+zip', 'text/html')
         ORDER BY parent.itemID, ia.sortIndex
         LIMIT ?
         """

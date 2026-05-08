@@ -11,15 +11,11 @@ from dataclasses import dataclass
 from typing import Any, Optional
 
 import httpx
-from dotenv import load_dotenv
 from pyzotero import zotero
-
-logger = logging.getLogger(__name__)
 
 from zotero_mcp.utils import format_creators, extract_year
 
-
-load_dotenv()
+logger = logging.getLogger(__name__)
 
 # Zotero local endpoints
 ZOTERO_LOCAL_API = "http://127.0.0.1:23119/api"
